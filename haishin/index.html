@@ -20,12 +20,17 @@
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "配信・実況で共通点探しをする方法", "datePublished": "2026-10-20", "dateModified": "2026-10-20", "author": {"@type": "Organization", "name": "web忍者の砦"}, "publisher": {"@type": "Organization", "name": "web忍者の砦"}, "mainEntityOfPage": "https://kyoutsu.kkpwebninja.com/haishin/"}</script>
 <!-- 2026-10-21 運営者の確認用（?kkptest=1 でこの端末だけオン・?kkptest=0 でオフ）。トップと同じ見分けで、オンの間は GA4 を送らない -->
 <script>(function(){try{if(/[?&]kkptest=1\b/.test(location.search))localStorage.setItem('kkp-test','1');if(/[?&]kkptest=0\b/.test(location.search))localStorage.removeItem('kkp-test');if(localStorage.getItem('kkp-test')==='1')window['ga-disable-G-2LM85GJN0L']=true;}catch(e){}})();</script>
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-2LM85GJN0L"></script>
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-  gtag('config', 'G-2LM85GJN0L');
+  // 本番ドメインだけで計測する（*.pages.dev に来るボットの0秒訪問で数字が崩れていたため）
+  if (/(^|\.)kkpwebninja\.com$/.test(location.hostname)) {
+    var gs = document.createElement('script'); gs.async = true;
+    gs.src = 'https://www.googletagmanager.com/gtag/js?id=G-2LM85GJN0L';
+    document.head.appendChild(gs);
+    gtag('js', new Date());
+    gtag('config', 'G-2LM85GJN0L');
+  }
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

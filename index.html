@@ -36,6 +36,29 @@
 }
 </script>
 
+<!-- 参加リンクの中身（名前）は # の後ろに置く。# の後ろはサーバー・GA4・Referer に届かない。
+     読んだらこのタブの sessionStorage に移して、アドレス欄は #g だけにする（読み直しは #g で続ける）。
+     古い形式（?p=）で開いたときも、GA4 より先にアドレス欄から消す -->
+<script>
+(function(){
+  var v = null;
+  try {
+    var m = /[?&]p=([^&#]*)/.exec(location.search) || /^#(?:.*&)?p=([^&]*)/.exec(location.hash);
+    if (m) {
+      v = m[1];
+      try { sessionStorage.setItem('ky-guest-p', v); } catch (e) {}
+      var q = location.search.replace(/([?&])p=[^&#]*&?/, '$1').replace(/[?&]$/, '');
+      history.replaceState(null, '', location.pathname + q + '#g');
+    } else if (location.hash === '#g') {
+      v = sessionStorage.getItem('ky-guest-p');
+    }
+  } catch (e) {}
+  window.__kyP = v || null;
+  // ページを開いたままで別の参加リンク（#p=）を開いたときは読み直す
+  window.addEventListener('hashchange', function(){ if (/^#(?:.*&)?p=/.test(location.hash)) location.reload(); });
+})();
+function kyHashP(){ return window.__kyP; }
+</script>
 <!-- 運営者の確認用（?kkptest=1 でこの端末だけオン・?kkptest=0 でオフ）。オンの間は GA4 を送らず広告も読まず、スマホでも配信モードを試せる（ito・haa・ワードウルフと同じ方式） -->
 <script>
 (function(){
@@ -59,7 +82,8 @@
     gs.src = 'https://www.googletagmanager.com/gtag/js?id=G-2LM85GJN0L';
     document.head.appendChild(gs);
     gtag('js', new Date());
-    gtag('config', 'G-2LM85GJN0L');
+    // page_location に # の後ろを入れない（参加リンクの名前を GA4 に残さない）
+    gtag('config', 'G-2LM85GJN0L', { page_location: location.origin + location.pathname + location.search });
   }
 </script>
 
@@ -67,12 +91,12 @@
      配信モードの判定（KKit.stream）を広告より先に使うので defer なしで読む -->
 <script src="/kit/kit.js?v=0da92e0"></script>
 <!-- AdSense
-     配信モード（PC幅768以上で手動・?mode=stream。kit の KKit.stream）と、参加リンク（?p=）の回答画面では AdSense のスクリプト自体を読まない（はぁ・ワードウルフと同じ）。
+     配信モード（PC幅768以上で手動・?mode=stream。kit の KKit.stream）と、参加リンク（#p=）の回答画面では AdSense のスクリプト自体を読まない（はぁ・ワードウルフと同じ）。
      スマホでは ?mode=stream も効かない（ふだんの遊び方で広告を消す抜け道にしないため）。
      ふだんは結果画面を出したときに初めて読む（広告は結果のあとだけ）。 -->
 <script>
 (function(){
-  var guest = /[?&]p=/.test(location.search);
+  var guest = kyHashP() != null;
   // 配信モードは前の版から同じキー（ky-stream = '1'）なので移しかえはいらない
   var on = guest ? false : KKit.stream.init({ key: 'ky-stream' });
   window.__kyStream = on;
@@ -436,7 +460,7 @@ body.stream.in-game .ky-open.man .nm{white-space:nowrap;overflow:hidden;text-ove
       "name": "答えや名前はどこかに送られますか？",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "送りません。名前と答えはこの端末の中だけで扱います。"
+        "text": "サーバーには送りません。名前と答えはこの端末の中で扱います。参加リンクを作ったときは、リンクの中に名前が入ります（受け取った人に見えます）。"
       }
     },
     {
@@ -486,7 +510,7 @@ body.stream.in-game .ky-open.man .nm{white-space:nowrap;overflow:hidden;text-ove
       <h2><span class="k-step">STEP 2</span>人数と名前</h2>
       <div class="k-stepper"><button type="button" id="nMinus" aria-label="減らす">−</button><output class="k-num" id="nOut">2</output><span>人</span><button type="button" id="nPlus" aria-label="増やす">＋</button></div>
       <div class="ky-names" id="names"></div>
-      <p class="ky-note">名前はこの端末の中だけに置きます。どこにも送りません。</p>
+      <p class="ky-note">名前はこの端末に置き、サーバーには送りません。参加リンクには名前が入ります。</p>
     </div>
 
     <div class="ky-sec ky-packs">
@@ -602,7 +626,7 @@ body.stream.in-game .ky-open.man .nm{white-space:nowrap;overflow:hidden;text-ove
     </div>
   </section>
 
-  <!-- ===== 回答画面（参加リンク ?p= を開いた人のスマホ） ===== -->
+  <!-- ===== 回答画面（参加リンク #p= を開いた人のスマホ） ===== -->
   <section id="guest" hidden>
     <h1 class="ky-h1" style="font-size:24px">共通点探し 回答画面</h1>
     <div id="gWho"></div>
@@ -630,7 +654,7 @@ body.stream.in-game .ky-open.man .nm{white-space:nowrap;overflow:hidden;text-ove
     <details class="k-fold"><summary>何人で遊べますか？</summary><div><p>2〜6人です。人数が多いと選ぶ答えが増えるので、共通点が簡単に出すぎません。</p></div></details>
     <details class="k-fold"><summary>小学生でも遊べますか？</summary><div><p>「小学生」のお題は、ひらがな多めの短い言葉にしています。学級レクや家族でも使えます。</p></div></details>
     <details class="k-fold"><summary>配信のコラボで使えますか？</summary><div><p>パソコンで「配信モード」にすると広告が消え、OBSに取り込む表示ページ（/view/）に「共通点 ◯/5」の帯が出ます。くわしくは<a href="/haishin/">配信・実況で使う方へ</a>。</p></div></details>
-    <details class="k-fold"><summary>答えや名前はどこかに送られますか？</summary><div><p>送りません。名前と答えはこの端末の中だけで扱います。</p></div></details>
+    <details class="k-fold"><summary>答えや名前はどこかに送られますか？</summary><div><p>サーバーには送りません。名前と答えはこの端末の中で扱います。参加リンクを作ったときは、リンクの中に名前が入ります（受け取った人に見えます）。</p></div></details>
     <details class="k-fold"><summary>聞かれたくないお題が出たら？</summary><div><p>答えずに「とばす」を選べます。お金・学校・家族・見た目など、個人のことを聞くお題は入れていません。</p></div></details>
 <!-- WEBNINJA_RELATED_APPS -->
 <div class="kkp-rel" style="text-align:left;max-width:680px;margin:2rem auto 0;padding:1rem 1.2rem;background:#fffcf7;border:1px solid #f0e6d2;border-radius:12px;font-family:inherit;">
@@ -1331,7 +1355,8 @@ body.stream.in-game .ky-open.man .nm{white-space:nowrap;overflow:hidden;text-ove
   function joinUrl(){
     var rm = []; for (var i = 1; i < S.n; i++) if (isRemote(i)) rm.push(i);
     var o = { v: 2, g: S.g, r: S.r, n: names(), m: rm, q: S.qs, k: S.nc, s: STREAM ? 1 : 0 };
-    return location.origin + '/?p=' + b64e(o) + (window.__kkpTest ? '&kkptest=1' : '');
+    // 名前は # の後ろに入れる（サーバー・GA4 に届かない）
+    return location.origin + '/' + (window.__kkpTest ? '?kkptest=1' : '') + '#p=' + b64e(o);
   }
   $('joinBox').addEventListener('toggle', function(){
     if (!$('joinBox').open) { fitSoon(); return; }
@@ -1492,7 +1517,7 @@ body.stream.in-game .ky-open.man .nm{white-space:nowrap;overflow:hidden;text-ove
     document.getElementById('setup').hidden = true;
     document.getElementById('about').hidden = true;
     var sec = $('guest'); sec.hidden = false;
-    var P = null; try { P = b64d(new URLSearchParams(location.search).get('p')); } catch (e) {}
+    var P = null; try { P = b64d(kyHashP()); } catch (e) {}
     var ok = P && Array.isArray(P.n) && Array.isArray(P.q) && P.q.every(function(id){ return BYID[id]; });
     if (!ok) { $('gWho').innerHTML = '<p class="ky-lead">リンクが読めませんでした。送ってくれた人に、もう一度リンクをもらってください。</p><a class="k-link" href="/">共通点探しゲームのトップへ</a>'; return; }
     var K = Array.isArray(P.k) ? P.k : P.q.map(function(id){ return NCL(BYID[id], P.n.length) || BYID[id].c.length; });

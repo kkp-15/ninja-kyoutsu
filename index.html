@@ -153,6 +153,13 @@ h1.ky-h1{margin:24px 0 8px;font-family:var(--k-brush);font-weight:400;font-size:
 .ky-status li.done i{color:var(--k-shu);font-weight:700}
 .ky-acts{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}
 .ky-acts .k-btn{flex:1 1 200px}
+/* 2026-11-27 目標に届いたあとの「まだ続ける？」（小さく）・まとめの「次はこのお題の種類」 */
+.ky-more{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:16px 0 -6px;font-size:14px;color:var(--k-text-2)}
+.ky-more .k-btn-sm,.ky-next .k-btn-sm{flex:none;min-height:44px;background:#fff;color:var(--k-sumi);font-size:14px}
+.ky-next{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:16px 0 0;padding:10px 14px;border:var(--k-bw-s) solid var(--k-line-soft);border-radius:var(--k-r);text-align:left}
+.ky-next p{flex:1 1 220px;margin:0;font-size:15px;line-height:1.5}
+.ky-next p small{display:block;font-size:13px;color:var(--k-text-2)}
+
 .ky-open{margin:0;padding:0;list-style:none;border-top:1px solid var(--k-line-soft)}
 .ky-open>li{padding:10px 0;border-bottom:1px solid var(--k-line-soft)}
 .ky-open .nm{display:block;font-size:14px;font-weight:700;color:var(--k-text-2)}
@@ -542,6 +549,8 @@ body.stream.in-game .ky-open.man .nm{white-space:nowrap;overflow:hidden;text-ove
         <button type="button" class="k-btn k-btn-sub" id="tTopicGo" style="width:100%;margin-top:16px">話が詰まったら：お題を1つ出す</button>
         <div class="ky-topic" id="tTopic" hidden></div>
         <div class="ky-sub ky-pos" id="posBox" hidden><p class="ky-note" style="margin:0 0 6px">表示ページの帯の位置（帯だけ重ねるなら背景は「緑」）</p><div class="k-seg k-seg-3" role="group" id="posSeg"><button type="button" data-pos="tr">右上</button><button type="button" data-pos="br">右下</button><button type="button" data-pos="b">下</button></div><p class="ky-note ky-vlinks"><span class="k-live" data-k-live="ky-view">表示ページ：つながっていません</span><button type="button" class="k-btn k-btn-sub k-btn-sm ky-viewopen">表示ページを開く</button></p></div>
+        <!-- 2026-11-27 目標の個数がそろったときだけ「ここで終わる」を主ボタンにし、その上に続ける道を小さく出す -->
+        <p class="ky-more" id="tMore" hidden>まだ続ける？<button type="button" class="k-btn k-btn-sub k-btn-sm" id="tGoalUp">目標を＋5</button></p>
         <div class="ky-acts"><button type="button" class="k-btn k-btn-sub" id="tEnd">ここで終わる</button></div>
       </div>
     </div>
@@ -739,7 +748,7 @@ body.stream.in-game .ky-open.man .nm{white-space:nowrap;overflow:hidden;text-ove
   function saveRun(){
     if (SCREEN === 'setup' || RES.pending) return;   // 選ぶまでは前回の続きを消さない
     RES.save({ screen: SCREEN, mode: S.mode,
-      T: { items: T.items, topics: T.topics, ti: T.ti, topic: T.topic, cel: T.cel, uid: T.uid },
+      T: { items: T.items, topics: T.topics, ti: T.ti, topic: T.topic, cel: T.cel, uid: T.uid, goal: T.goal || 0 },
       S: { g: S.g, gsig: S.gsig, r: S.r, qs: S.qs, nc: S.nc, qi: S.qi, a: S.a, phase: S.phase, rv: S.rv, one: S.one, ag: S.ag, man: S.man, fl: S.fl } });
   }
   // 続きからを選ばずに始めたら、前回の分は消す（箱を隠す・記録を消す・表示ページへの送りを戻す。kit の R.dismiss）
@@ -920,8 +929,11 @@ body.stream.in-game .ky-open.man .nm{white-space:nowrap;overflow:hidden;text-ove
   }
   function renderTalk(){
     var k = T.items.length;
-    $('tCnt').textContent = k; $('tGoal').textContent = '/ ' + S.goal + ' 個';
-    $('tBar').style.width = Math.min(100, Math.round(k / S.goal * 100)) + '%';
+    $('tCnt').textContent = k; $('tGoal').textContent = '/ ' + tg() + ' 個';
+    $('tBar').style.width = Math.min(100, Math.round(k / tg() * 100)) + '%';
+    var reached = k >= tg();
+    $('tMore').hidden = !reached;
+    $('tEnd').className = 'k-btn ' + (reached ? 'k-btn-main' : 'k-btn-sub');
     // 新しいものを上に。配信の操作画面は新しい6つだけ（数が増えても字を小さくしない。全部はまとめで出る）
     var ul = $('tList'), rows = T.items.map(function(x, i){ return { x: x, i: i }; }).reverse(), cap = STREAM ? 6 : rows.length;
     ul.innerHTML = k ? rows.slice(0, cap).map(function(r){ var x = r.x;
@@ -958,14 +970,14 @@ body.stream.in-game .ky-open.man .nm{white-space:nowrap;overflow:hidden;text-ove
     }
     UNDO = null;
     T.uid++; T.items.push({ t: text, u: T.uid });
-    var cel = !T.cel && T.items.length >= S.goal;
+    var cel = !T.cel && T.items.length >= tg();
     if (cel) T.cel = true;
     var box = $('tStamp');
-    box.innerHTML = stampHtml(true) + '<p>' + (cel ? S.goal + '個そろった！' : '「' + esc(text) + '」') + '</p>';
+    box.innerHTML = stampHtml(true) + '<p>' + (cel ? tg() + '個そろった！' : '「' + esc(text) + '」') + '</p>';
     box.hidden = false; reveal(box.querySelector('.k-stamp'));
     renderTalk();
     talkView({ stamp: { id: T.uid, t: text }, cel: cel ? T.uid : 0 });
-    if (cel) { toast(S.goal + '個そろった！'); track('ky_goal', { goal: S.goal }); }
+    if (cel) { toast(tg() + '個そろった！'); track('ky_goal', { goal: tg() }); }
     track('ky_add', { from: fromOdai ? 'odai' : 'talk' });
     return true;
   }
@@ -990,7 +1002,15 @@ body.stream.in-game .ky-open.man .nm{white-space:nowrap;overflow:hidden;text-ove
     track('ky_topic', {});
   });
   $('tEnd').addEventListener('click', function(){ showTalkResult(); });
-  function talkState(){ return { step: 'talk', names: names(), n: S.n, goal: S.goal, pos: S.pos, items: T.items.map(function(x){ return x.t; }) }; }
+  // 目標を＋5（この回だけ T.goal に持つ。設定の既定の個数 S.goal は変えない）。次にそろったら、もう一度お祝いを出す
+  $('tGoalUp').addEventListener('click', function(){
+    T.goal = tg() + 5; T.cel = false;
+    $('tStamp').hidden = true;
+    renderTalk(); talkView(); focusIn();
+    track('ky_goal_up', { goal: tg() });
+  });
+  function tg(){ return T.goal || S.goal; }   // この回の目標の個数
+  function talkState(){ return { step: 'talk', names: names(), n: S.n, goal: tg(), pos: S.pos, items: T.items.map(function(x){ return x.t; }) }; }
   function talkView(extra){
     if (!STREAM || $('talk').hidden) return;
     var st = talkState();
@@ -1000,14 +1020,15 @@ body.stream.in-game .ky-open.man .nm{white-space:nowrap;overflow:hidden;text-ove
   }
   function showTalkResult(){
     var k = T.items.length, h = '';
-    h += '<div class="k-result"><small>' + esc(names().map(san).join(' × ')) + 'の共通点</small><b class="k-num">' + k + '個</b><small>目標 ' + S.goal + '個' + (k >= S.goal ? '　達成' : '') + '　' + today() + '</small></div>';
-    h += wordHtml(k, S.goal);
+    h += '<div class="k-result"><small>' + esc(names().map(san).join(' × ')) + 'の共通点</small><b class="k-num">' + k + '個</b><small>目標 ' + tg() + '個' + (k >= tg() ? '　達成' : '') + '　' + today() + '</small></div>';
+    h += wordHtml(k, tg());
     if (k) h += '<table class="k-table-result"><tbody>' + T.items.map(function(x, i){ return '<tr><td class="k-num" style="width:2em">' + (i + 1) + '</td><td>' + esc(x.t) + '</td></tr>'; }).join('') + '</tbody></table>';
+    h += nextPackHtml(tg() > 0 ? k / tg() : 0);
     $('resBody').innerHTML = h;
     resButtons(true);
     show('result');
     var rb = document.querySelector('#resBody .k-result'); if (rb && window.KKit && KKit.reveal) { rb.classList.add('k-reveal'); KKit.reveal(rb); }
-    viewSend({ step: 'result', mode: 'talk', names: names(), n: S.n, goal: S.goal, date: today(), items: T.items.map(function(x){ return x.t; }) });
+    viewSend({ step: 'result', mode: 'talk', names: names(), n: S.n, goal: tg(), date: today(), items: T.items.map(function(x){ return x.t; }) });
     track('ky_result', { mode: 'talk', hits: k });
     loadAd();
   }
@@ -1022,6 +1043,30 @@ body.stream.in-game .ky-open.man .nm{white-space:nowrap;overflow:hidden;text-ove
     else { t = S.n === 2 ? 'ほぼ双子' : S.n === 3 ? 'ほぼ三つ子' : 'まるで兄弟姉妹'; sub = 'ここまでそろうのは、なかなかありません'; }
     return '<p class="ky-word">' + t + '<small>' + sub + '</small></p>';
   }
+  // 2026-11-27 まとめの「次はこのお題の種類が合いそう」。今の種類と、どれだけ合ったか（割合）と季節で1つだけ選ぶ
+  function nextPack(r){
+    var p = S.pack, m = new Date().getMonth() + 1, season = m === 11 || m === 12 || m === 1;
+    if (p === 'kid') return null;
+    if (p === 'sho') return r >= 0.5 ? { p: 'nak', why: '打ち解けてきたので、少し踏み込んだお題へ' } : (season ? { p: 'nen', why: '年末年始の話題は、だれでも話しやすい' } : { p: 'all', why: 'いろいろな種類をまぜて、合う話題を探す' });
+    if (p === 'nak') return season ? { p: 'nen', why: '年末年始の話題で、また別の共通点を' } : { p: 'all', why: 'いろいろな種類をまぜて、新しい共通点を' };
+    if (p === 'col') return { p: 'nak', why: '気心が知れた相手向けの、少し踏み込んだお題' };
+    if (p === 'nen') return r >= 0.5 ? { p: 'nak', why: '気が合うので、少し踏み込んだお題へ' } : { p: 'sho', why: '好みを聞くお題で、答えやすく' };
+    return season ? { p: 'nen', why: '年末年始の話題にしぼって' } : { p: 'nak', why: '少し踏み込んだお題にしぼって' };
+  }
+  function nextPackHtml(r){
+    var x = nextPack(r);
+    if (!x || !PACKS[x.p] && x.p !== 'all') return '';
+    var name = x.p === 'all' ? 'まぜる' : PACKS[x.p];
+    return '<div class="ky-next"><p>次は「' + name + '」のお題が合いそう<small>' + x.why + '</small></p><button type="button" class="k-btn k-btn-sub k-btn-sm" data-next-pack="' + x.p + '">この種類にする</button></div>';
+  }
+  // 押したら種類を変えて設定の画面へ（はじめるは自分で押す。見つけた共通点はまとめに残ったまま消さない）
+  $('resBody').addEventListener('click', function(e){
+    var b = e.target.closest('button[data-next-pack]'); if (!b) return;
+    S.pack = b.dataset.nextPack; saveCfg(); paintSegs();
+    track('ky_next_pack', { to: S.pack });
+    show('setup'); renderSetup(); setupView();
+    var ps = document.querySelector('.ky-packs'); if (ps && ps.scrollIntoView) ps.scrollIntoView({ block: 'center' });
+  });
   function today(){ var d = new Date(); return d.getFullYear() + '.' + (d.getMonth() + 1) + '.' + d.getDate(); }
   // まとめのボタン：話しながら探すは「続ける」を主に（まとめを出しても消さない）
   function resButtons(talk){
@@ -1341,6 +1386,7 @@ body.stream.in-game .ky-open.man .nm{white-space:nowrap;overflow:hidden;text-ove
     if (S.n >= 3 && !Object.keys(S.ag || {}).length) {
       h += '<details class="k-fold" style="margin-top:16px"><summary>ペアごとの共通点</summary><div><table class="k-table-result"><tbody>' + R.pairs.map(function(p){ return '<tr><td>' + esc(san(nm(p.i))) + 'と' + esc(san(nm(p.j))) + '<br><small>' + esc(p.hits.join('・')) + '</small></td><td class="k-r k-num">' + p.hits.length + '個</td></tr>'; }).join('') + '</tbody></table></div></details>';
     }
+    h += nextPackHtml(R.total > 0 ? R.hitQ / R.total : 0);
     $('resBody').innerHTML = h;
     resButtons(false);
     show('result');
@@ -1399,7 +1445,7 @@ body.stream.in-game .ky-open.man .nm{white-space:nowrap;overflow:hidden;text-ove
       valid: function(R){ return R && R.screen && R.screen !== 'setup'; },
       label: function(R){ return R.mode === 'talk' ? '話しながら探す・共通点 ' + ((R.T && R.T.items) || []).length + '個' : 'お題で探す・第' + (((R.S && R.S.qi) || 0) + 1) + '問'; },
       onResume: function(R){
-        if (R.T) { T.items = R.T.items || []; T.topics = R.T.topics && R.T.topics.length ? R.T.topics : topicList(); T.ti = R.T.ti; T.topic = R.T.topic; T.cel = !!R.T.cel; T.uid = R.T.uid || T.items.length; }
+        if (R.T) { T.items = R.T.items || []; T.topics = R.T.topics && R.T.topics.length ? R.T.topics : topicList(); T.ti = R.T.ti; T.topic = R.T.topic; T.cel = !!R.T.cel; T.uid = R.T.uid || T.items.length; T.goal = R.T.goal || 0; }
         if (R.S) Object.keys(R.S).forEach(function(k){ if (R.S[k] != null) S[k] = R.S[k]; });
         S.mode = R.mode === 'odai' ? 'odai' : 'talk'; S.ag = S.ag || {};
         if (R.screen === 'play' && S.qs.length) { S.cover = true; show('play'); renderPlay(); }
